@@ -75,7 +75,7 @@ public class PaymentGatewayService : IPaymentGatewayService
         {
             membership.Status = MembershipStatus.Active;
         }
-        _context.Payments.Add(payment);
+        _context. Payments.Add(payment);
         await _context.SaveChangesAsync(ct);
 
         payment.Membership = membership;
@@ -104,4 +104,46 @@ public class PaymentGatewayService : IPaymentGatewayService
         PlanName = p.Membership?.Plan?.Name ?? string.Empty,
         MemberName = p.Membership?.Member?.User?.FullName ?? string.Empty  
     };
+
+    public async Task<bool> HandleVnpayCallbackAsync(IDictionary<string, string> queryParams, CancellationToken ct = default)
+    {
+        // Kiểm tra trạng thái của VNPay ("00" là thành công)
+        if(!queryParams.TryGetValue("vnp_ResponseCode", out var responseCode) || responseCode != "00") 
+            return false;
+        if(!queryParams.TryGetValue("vnp_TxnRef", out var txnRef))
+            return false;
+        // Tìm payment theo mã giao dịch
+        var payment = await _context.Payments
+            .Include(p => p.Membership)
+            .FirstOrDefaultAsync(p => p.GatewayTxnCode == txnRef, ct);
+
+        if(payment == null) return false;
+        // Cập nhật kích hoạt gói nếu đang ở trạng thái Pending
+        if(payment.Status == PaymentStatus.Pending)
+        {
+            payment.Status = PaymentStatus.Completed;
+            payment.PaidAt = DateTime.UtcNow;
+            payment.Membership.Status = MembershipStatus.Active;
+            await _context.SaveChangesAsync(ct);
+        }
+        return true;
+    }
+
+    public async Task<bool> HandleZalopayCallbackAsync(string? appTransId, CancellationToken ct = default)
+    {
+        if(string.IsNullOrWhiteSpace(appTransId)) return false;
+        var payment = await _context.Payments
+            .Include(p => p.Membership)
+            .FirstOrDefaultAsync(p => p.GatewayTxnCode == appTransId, ct);
+        
+        if(payment == null) return false;
+        if(payment.Status == PaymentStatus.Pending)
+        {
+            payment.Status = PaymentStatus.Completed;
+            payment.PaidAt = DateTime.UtcNow;
+            payment.Membership.Status = MembershipStatus.Active;
+            await _context.SaveChangesAsync(ct);
+        }
+        return true;
+    }
 }

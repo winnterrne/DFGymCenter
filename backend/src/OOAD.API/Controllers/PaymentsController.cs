@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Identity.Client;
 using OOAD.Application.Common.Interfaces;
 using OOAD.Application.DTOs;
 using OOAD.Application.Services.Interfaces;
@@ -60,14 +61,37 @@ public class PaymentsController : ApiControllerBase
     }
     [HttpGet("vnpay-return")]
     [AllowAnonymous]
-    public async Task<IActionResult> VnpayReturn([FromQuery] Dictionary<string, string> queryParams)
+    public async Task<IActionResult> VnpayReturn([FromQuery] Dictionary<string, string> queryParams, [FromServices] IApplicationDbContext context, CancellationToken ct)
     {
-        // Lấy CardPaymentStrategy để kiểm tra chữ ký
-        if (queryParams.TryGetValue("vnp_ResponseCode", out var responseCode) && responseCode == "00")
+       var isSuccess = await _paymentGatewaySercvice.HandleVnpayCallbackAsync(queryParams, ct);
+       if(!isSuccess) return BadRequest(new
+       {
+           success = false,
+           message = "Thanh toán thât bại hoặc chữ ký không hợp lệ"
+       });
+        return Ok(new
         {
-            // 00 = Thành công: Bạn có thể cập nhật Payment.Status = Completed & Membership.Status = Active tại đây
-            return Ok(new { success = true, message = "Thanh toán VNPay thành công!", data = queryParams });
+            success = true,
+            message = "Thanh toán VnPay thành công và đã kích hoạt gói hội viên"
+        });
+    }
+    [HttpGet("zalopay-return")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ZalopayReturn([FromQuery] string? app_trans_id, CancellationToken ct)
+    {
+        var isSuccess = await _paymentGatewaySercvice.HandleZalopayCallbackAsync(app_trans_id, ct);
+        if(!isSuccess)
+        {
+            return BadRequest (new
+            {
+                success = false,
+                message = "Không tìm thấy phương thức thanh toán bằng ZaloPay"
+            });
         }
-        return BadRequest(new { success = false, message = "Giao dịch không thành công hoặc bị hủy." });
+        return Ok(new
+        {
+            success = true,
+            message = "Thanh toán ZaloPay thành công và đã kích hoạt gói"
+        });
     }
 }

@@ -8,4 +8,6 @@ public interface IPaymentGatewayService
         ProcessPaymentRequest request,
         CancellationToken ct = default
     );
+    Task<bool> HandleVnpayCallbackAsync(IDictionary<string, string> queryParams, CancellationToken ct = default);
+    Task<bool> HandleZalopayCallbackAsync(string? appTransId, CancellationToken ct = default);
 }
