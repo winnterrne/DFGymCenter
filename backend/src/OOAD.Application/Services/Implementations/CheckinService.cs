@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using OOAD.Application.Common.Interfaces;
 using OOAD.Application.DTOs;
 using OOAD.Application.Services.Interfaces;
 using OOAD.Domain.Entities;
@@ -25,7 +23,8 @@ public class CheckinService : ICheckinService
     private readonly IBookingRepository _bookingRepository;
     private readonly IBranchRepository _branchRepository;
     private readonly IStaffRepository _staffRepository;
-    private readonly IAppDbContext _context;
+    private readonly IFreezeRequestRepository _freezeRequestRepository;
+    private readonly IEquipmentIssueRepository _equipmentIssueRepository;
     private readonly IUnitOfWork _unitOfWork;
 
     public CheckinService(
@@ -36,7 +35,8 @@ public class CheckinService : ICheckinService
         IBookingRepository bookingRepository,
         IBranchRepository branchRepository,
         IStaffRepository staffRepository,
-        IAppDbContext context,
+        IFreezeRequestRepository freezeRequestRepository,
+        IEquipmentIssueRepository equipmentIssueRepository,
         IUnitOfWork unitOfWork)
     {
         _checkinRepository = checkinRepository;
@@ -46,7 +46,8 @@ public class CheckinService : ICheckinService
         _bookingRepository = bookingRepository;
         _branchRepository = branchRepository;
         _staffRepository = staffRepository;
-        _context = context;
+        _freezeRequestRepository = freezeRequestRepository;
+        _equipmentIssueRepository = equipmentIssueRepository;
         _unitOfWork = unitOfWork;
     }
 
@@ -340,16 +341,9 @@ public class CheckinService : ICheckinService
             take: 500,
             cancellationToken);
 
-        var pendingFreezeCount = await _context.FreezeRequests
-            .AsNoTracking()
-            .CountAsync(f => f.Status == FreezeRequestStatus.Pending, cancellationToken);
+        var pendingFreezeCount = await _freezeRequestRepository.CountPendingAsync(cancellationToken);
 
-        var openIssueCount = await _context.EquipmentIssues
-            .AsNoTracking()
-            .CountAsync(i =>
-                i.Equipment.BranchId == branch.Id &&
-                (i.Status == IssueStatus.Open || i.Status == IssueStatus.Investigating),
-                cancellationToken);
+        var openIssueCount = await _equipmentIssueRepository.CountOpenByBranchAsync(branch.Id, cancellationToken);
 
         return new StaffDashboardDto
         {
@@ -482,16 +476,13 @@ public class CheckinService : ICheckinService
                 $"Gói tập '{currentMembership.Plan.Name}' không hỗ trợ tập chéo tại {branch.Name}.");
         }
 
-        // Bước D: Tự động điểm danh Lớp nhóm / PT 1-kèm-1 trong khung giờ (UC-22)
+        // Bước D: Ghi nhận liên kết Check-in với lịch Lớp nhóm / PT 1-kèm-1 trong khung giờ (chờ HLV điểm danh -> Attended)
         var eligibleBooking = await _bookingRepository.FindEligibleBookingForCheckinAsync(
             member.Id, branch.Id, nowUtc, cancellationToken);
 
         string? attendedSummary = null;
         if (eligibleBooking != null)
         {
-            eligibleBooking.Status = BookingStatus.Attended;
-            _bookingRepository.Update(eligibleBooking);
-
             attendedSummary = eligibleBooking.Type == BookingType.Class && eligibleBooking.ClassSession != null
                 ? $"Lớp {eligibleBooking.ClassSession.GymClass.Name} ({eligibleBooking.ClassSession.StartAt.Add(VietnamOffset):HH:mm})"
                 : "Buổi tập PT 1-kèm-1";
@@ -516,7 +507,7 @@ public class CheckinService : ICheckinService
 
         var saved = await _checkinRepository.GetByIdWithDetailsAsync(checkin.Id, cancellationToken) ?? checkin;
         var successMsg = attendedSummary != null
-            ? $"Check-in thành công! Đã tự động điểm danh: {attendedSummary}."
+            ? $"Check-in thành công! Đã ghi nhận vào cổng cho: {attendedSummary} (chờ HLV xác nhận điểm danh)."
             : $"Check-in thành công tại {branch.Name}. Chúc bạn tập luyện hiệu quả!";
 
         return new CheckinOperationResultDto

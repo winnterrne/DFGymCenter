@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace OOAD.Application.DTOs;
 
 public class MembershipDto
@@ -34,15 +32,15 @@ public class MembershipDto
 
 public class PurchaseMembershipRequest
 {
-    [Required(ErrorMessage = "Vui lòng chọn gói tập cần đăng ký.")]
     public Guid PlanId { get; set; }
 
     public Guid? BranchId { get; set; }
 
-    [MaxLength(50)]
     public string PaymentMethod { get; set; } = "ZaloPay";
 
     public bool SimulateSuccess { get; set; } = true;
+
+    public bool DeferPayment { get; set; } = false;
 }
 
 public class RetryPaymentRequest
@@ -51,7 +49,6 @@ public class RetryPaymentRequest
 
     public Guid? BranchId { get; set; }
 
-    [MaxLength(50)]
     public string PaymentMethod { get; set; } = "ZaloPay";
 
     public bool SimulateSuccess { get; set; } = true;
