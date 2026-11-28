@@ -890,7 +890,7 @@ namespace OOAD.Infrastructure.Migrations
                 table: "Payments",
                 column: "IdempotencyKey",
                 unique: true,
-                filter: "[IdempotencyKey] IS NOT NULL");
+                filter: "\"IdempotencyKey\" IS NOT NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Payments_Membership_Id",

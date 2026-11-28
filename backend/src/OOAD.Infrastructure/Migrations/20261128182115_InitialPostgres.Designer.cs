@@ -12,7 +12,7 @@ using OOAD.Infrastructure.Persistence.Context;
 namespace OOAD.Infrastructure.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261128172850_InitialPostgres")]
+    [Migration("20261128182115_InitialPostgres")]
     partial class InitialPostgres
     {
         /// <inheritdoc />
@@ -825,7 +825,7 @@ namespace OOAD.Infrastructure.Migrations
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
-                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+                        .HasFilter("\"IdempotencyKey\" IS NOT NULL");
 
                     b.HasIndex("MembershipId");
 

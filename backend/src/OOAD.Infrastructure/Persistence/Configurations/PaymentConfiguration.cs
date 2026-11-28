@@ -47,7 +47,7 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .HasMaxLength(100);
         builder.HasIndex(p => p.IdempotencyKey)
             .IsUnique()
-            .HasFilter("[IdempotencyKey] IS NOT NULL");
+            .HasFilter("\"IdempotencyKey\" IS NOT NULL");
         builder.Property(p => p.FailureReason)
             .HasMaxLength(500);
     }
