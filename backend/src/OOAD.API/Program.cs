@@ -57,7 +57,12 @@ builder.Services.AddCors(options =>
         }
         else
         {
-            policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+            var frontendUrls = (builder.Configuration["FrontendUrl"] ?? "http://localhost:5173,http://localhost:3000")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(url => url.TrimEnd('/'))
+                .ToArray();
+
+            policy.WithOrigins(frontendUrls)
                   .AllowAnyHeader()
                   .AllowAnyMethod()
                   .AllowCredentials();
